@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Test en ligne</title>
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--tx:#17211c;--mut:#5b6862;--ac:#0f6b4f;--acx:#fff;--bad:#b3261e;--bd:#d5dbd6;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root{--bg:#121714;--card:#1a211d;--tx:#e6ece8;--mut:#98a59d;--ac:#4fc298;--acx:#06251a;--bad:#ff8a80;--bd:#2f3a34}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:680px;margin:0 auto;padding:16px}
+h1{font:700 1.55rem/1.25 Georgia,"Times New Roman",serif;margin:8px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:12px 0}
+.mut{color:var(--mut)}
+.big{font:700 2.6rem/1.1 Georgia,serif;margin:8px 0;font-variant-numeric:tabular-nums}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],select{width:100%;padding:10px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px}
+button{font:inherit;font-weight:600;padding:12px 18px;border-radius:8px;border:0;background:var(--ac);color:var(--acx);cursor:pointer;margin-top:14px}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+#bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:calc(8px + env(safe-area-inset-top,0)) 16px 8px;display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#bar b{font-size:1.15rem}
+#bar.low b{color:var(--bad)}
+fieldset{border:1px solid var(--bd);border-radius:10px;background:var(--card);margin:12px 0;padding:12px 14px}
+legend{font-weight:700;padding:0 6px;max-width:100%}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:6px;cursor:pointer}
+.opt:has(input:checked){background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.opt input{margin-top:5px}
+.code{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:.9rem}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){button{transition:opacity .15s}button:active{opacity:.8}}
+.wa{display:block;margin-top:14px;padding:12px 18px;border-radius:8px;background:var(--ac);color:var(--acx);font-weight:600;text-align:center;text-decoration:none}
+.fig{overflow-x:auto;margin:6px 0}.fig svg{min-width:300px;max-width:100%;height:auto;color:var(--tx)}
+</style>
+</head>
+<body>
+
+<div id="bar" hidden><span id="prog"></span><span>Temps restant : <b id="left"></b></span></div>
+
+<main>
+  <h1 id="titre"></h1>
+  <button class="sec" id="cl" type="button">Copier le lien de ce test</button>
+
+  <section id="wait" class="card" hidden>
+    <p>Le test n’est pas encore ouvert. Il commence le <b id="wdate"></b>.</p>
+    <div class="big" id="wcount"></div>
+    <p class="mut">Cette page s’ouvrira automatiquement à l’heure prévue. Gardez-la ouverte.</p>
+  </section>
+
+  <section id="login" class="card" hidden>
+    <p id="info"></p>
+    <label for="nom">Nom et post-nom</label>
+    <input type="text" id="nom" autocomplete="name">
+    <label for="classe">Classe</label>
+    <select id="classe"><option value="">Choisissez votre classe</option><option value="1H.EQ A">1H.EQ A</option><option value="1H.EQ B">1H.EQ B</option></select>
+    <label for="ecole">École</label>
+    <input type="text" id="ecole" placeholder="ex. Institut technique Archimède" autocomplete="organization">
+    <p id="err" class="mut" style="color:var(--bad)"></p>
+    <button id="go">Commencer le test</button>
+  </section>
+
+  <form id="quiz" hidden onsubmit="return false">
+    <div id="qs"></div>
+    <button id="fin" type="button">Terminer et voir ma cote</button>
+  </form>
+
+  <section id="closed" class="card" hidden>
+    <p><b>Le test est terminé.</b> L’accès est fermé.</p>
+    <p class="mut">Si vous n’avez pas pu le passer, contactez votre professeur.</p>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <p class="mut" id="rwho"></p>
+    <div class="big" id="rnote"></div>
+    <p id="rpct"></p>
+    <p>Envoyez ce code de résultat à votre professeur :</p>
+    <div class="code" id="rcode"></div>
+    <a id="wa" class="wa" href="#" target="_blank" rel="noopener">Envoyer le résultat au professeur sur WhatsApp</a>
+    <button class="sec" id="copy">Copier le code</button>
+  </section>
+</main>
+
+<script>
+/* =====================================================================
+   CONFIGURATION : seule partie à modifier pour chaque nouveau test
+   ===================================================================== */
+const COL={noir:"#000",marron:"#7b3f00",rouge:"#d62828",orange:"#f77f00",jaune:"#f2c200",vert:"#2a9d3f",bleu:"#1d4ed8",violet:"#7e22ce",gris:"#8a8a8a",blanc:"#ffffff",or:"#c9a227",argent:"#c0c0c0"};
+const DIG=["noir","marron","rouge","orange","jaune","vert","bleu","violet","gris","blanc"];
+const TOL={marron:1,rouge:2,vert:0.5,bleu:0.25,violet:0.1,or:5,argent:10};
+function mult(c){return c=="or"?0.1:c=="argent"?0.01:Math.pow(10,DIG.indexOf(c));}
+function ohm(b){const n=b.length==5?3:2;let v=0;for(let i=0;i<n;i++)v=v*10+DIG.indexOf(b[i]);return v*mult(b[n]);}
+function F(n){return String(+n.toPrecision(3)).replace(".",",");}
+function fo(v){return v>=1e6?F(v/1e6)+" MΩ":v>=1e3?F(v/1e3)+" kΩ":F(v)+" Ω";}
+function place(ok,bad,k){const a=bad.slice(0,3);a.splice(k%4,0,ok);return a;}
+function Q(q,fig,choix,bonne){return{q,fig,choix,bonne,points:1};}
+function qVal(b,k){const v=ohm(b);return Q("Quelle est la valeur de la résistance de la figure (lue avec ses anneaux) ?",{t:"rc",b},place(fo(v),[v/10,v*10,v*100].map(fo),k),k%4);}
+function qTol(b){const t="± "+F(TOL[b[b.length-1]])+" %",c=["± 1 %","± 2 %","± 5 %","± 10 %"];return Q("Quelle est la tolérance de la résistance de la figure ?",{t:"rc",b},c,c.indexOf(t));}
+function qSeq(q,ok,bad,k){return Q(q,null,place(ok,bad,k),k%4);}
+function fig(s){
+  const P=d=>'<path d="'+d+'"/>';
+  let o,W=250,H=90;
+  if(s.t=="rc"){
+    const xs=s.b.length==5?[72,92,112,132,172]:[80,102,124,170];
+    o=P("M10 45H50M200 45H240")+'<rect x="50" y="22" width="150" height="46" rx="14" fill="#e3c79a"/>';
+    s.b.forEach((c,i)=>{o+='<rect x="'+(xs[i]-5)+'" y="22" width="10" height="46" fill="'+COL[c]+'" stroke-width="0.8"/>';});
+  }else if(s.t=="sym"){
+    W=240;H=100;o=P("M10 50H80M160 50H230")+'<rect x="80" y="38" width="80" height="24"/>';
+    if(s.k=="pot"||s.k=="ajust")o+='<path d="M120 8V38" marker-end="url(#ah)"/><circle cx="120" cy="8" r="2.5" fill="currentColor"/>';
+    if(s.k=="ajust")o+=P("M110 8H130");
+    if(s.k=="rheo")o+='<path d="M95 80L145 20" marker-end="url(#ah)"/>';
+  }else{
+    W=160;H=80;o='<rect x="30" y="18" width="100" height="44" fill="#222"/><rect x="14" y="18" width="16" height="44" fill="#bbb"/><rect x="130" y="18" width="16" height="44" fill="#bbb"/><text x="80" y="49" text-anchor="middle" fill="#fff" stroke="none" font-size="20" font-weight="700" font-family="system-ui,sans-serif">'+s.c+'</text>';
+  }
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Figure" fill="none" stroke="currentColor" stroke-width="1.6"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" stroke="none"/></marker></defs>'+o+'</svg>';
+}
+
+function genRes(){
+  const o=[],E=[[1,0],[1,2],[1,5],[1,8],[2,2],[2,7],[3,3],[3,9],[4,7],[5,6],[6,8],[8,2]],M=["noir","marron","rouge","orange","jaune","vert"],T=["or","or","argent","or","marron","or"];
+  const b4=i=>[DIG[E[i%12][0]],DIG[E[i%12][1]],M[(i*5+2)%6],T[i%6]];
+  for(let i=0;i<12;i++)o.push(qVal(b4(i),i));
+  const D=[[1,0,0],[2,2,0],[3,3,0],[4,7,0],[6,8,0],[1,5,0],[3,9,0],[8,2,0]];
+  for(let i=0;i<4;i++){const d=D[i*2];o.push(qVal([DIG[d[0]],DIG[d[1]],DIG[d[2]],M[(i*2+1)%6],["marron","rouge","vert","bleu"][i]],i+1));}
+  for(let i=0;i<4;i++)o.push(qTol(b4(i*3+1)));
+  [[100,5],[200,10],[1000,5],[1500,10],[10000,1],[20000,5],[300,10],[4000,5]].forEach((x,i)=>{
+    const v=x[0],t=x[1]/100,lo=v*(1-t),hi=v*(1+t),s=fo(v)+" ± "+x[1]+" %";
+    o.push(i%2?Q("Une résistance de "+s+" a une valeur maximale de :",null,place(fo(hi),[fo(v),fo(lo),fo(v*(1+2*t))],i),i%4):Q("Une résistance de "+s+" a une valeur minimale de :",null,place(fo(lo),[fo(v),fo(hi),fo(v*(1-2*t))],i),i%4));});
+  const fw=p=>p>=1?F(p)+" W":F(p*1000)+" mW";
+  [[10,100],[5,100],[12,100],[24,1000],[9,100],[5,50]].forEach((x,i)=>{const p=x[0]*x[0]/x[1];
+    o.push(Q("Une résistance de "+fo(x[1])+" est soumise à une tension de "+x[0]+" V. La puissance qu’elle dissipe (P = U²/R) vaut :",null,place(fw(p),[fw(p*10),fw(p/10),fw(p*2)],i+1),(i+1)%4));});
+  const C=["101","221","331","471","102","222","472","103","473","104","4R7","1R0","R47","10R","1002","4701","2202","1001","681","273"];
+  const dec=c=>c.includes("R")?parseFloat(c.replace("R",".")):parseInt(c.slice(0,-1))*Math.pow(10,+c.slice(-1));
+  for(let i=0;i<10;i++){const c=C[(i*2+1)%20],v=dec(c);o.push(Q("Le code CMS de la figure indique une résistance de :",{t:"cms",c},place(fo(v),[v/10,v*10,v*100].map(fo),i+2),(i+2)%4));}
+  ["221","472","103","4R7"].forEach((c,i)=>o.push(Q("Quel code CMS correspond à une résistance de "+fo(dec(c))+" ?",null,place(c,[C[(i*4)%20],C[(i*4+4)%20],C[(i*4+8)%20]],i+3),(i+3)%4)));
+  return o;
+}
+function genMaint(){
+  const o=[],K=s=>s[0].toUpperCase()+s.slice(1);
+  const P=[["la surchauffe des composants de puissance","nettoyer les radiateurs et vérifier la pâte thermique"],["les pannes dues à la poussière","dépoussiérer régulièrement avec une brosse antistatique et de l’air sec"],["les contacts de connecteurs oxydés","nettoyer avec un nettoyant contact ou de l’alcool isopropylique"],["la destruction de circuits CMOS par décharge électrostatique","porter un bracelet antistatique relié à la masse"],["l’électrocution pendant une intervention","consigner l’alimentation et vérifier l’absence de tension"],["le choc dû à un condensateur resté chargé","décharger les condensateurs avant d’intervenir"],["l’échauffement d’une connexion desserrée","resserrer les bornes au couple recommandé"],["la rupture de l’isolant d’un câble","remplacer les câbles à isolant craquelé ou dénudé"],["les surtensions du réseau","installer un parafoudre ou un parasurtenseur"],["la corrosion due à l’humidité","stocker au sec et appliquer un vernis de protection"],["la panne soudaine de la batterie d’un onduleur","contrôler la tension et la date de remplacement des batteries"],["un fusible de calibre inadapté","remplacer par un fusible de même calibre et de même type"],["la dérive des mesures d’un appareil","faire étalonner l’appareil périodiquement"],["un arrêt prolongé faute de pièce","constituer un stock de pièces de rechange"],["l’oubli des interventions déjà faites","tenir à jour un carnet de maintenance"],["l’usure d’un ventilateur","remplacer ou lubrifier le ventilateur selon le constructeur"],["le vieillissement des condensateurs électrolytiques","les contrôler (aspect, ESR) et les remplacer à échéance"],["la dégradation des soudures","inspecter les soudures et reprendre les soudures froides"],["une mauvaise mise à la terre","contrôler la continuité de la terre"],["les fumées nocives du soudage","souder avec une aspiration ou une bonne ventilation"],["les courts-circuits par fils et copeaux","garder le plan de travail propre et rangé"],["un mauvais contact d’un cordon d’alimentation","vérifier l’état des fiches et des cordons"],["un incendie d’origine électrique","avoir un extincteur CO2 accessible et savoir s’en servir"],["la perte des réglages de l’appareil","sauvegarder la configuration avant intervention"],["la dérive d’une alimentation","mesurer les tensions de sortie et l’ondulation"],["un point chaud non repéré","contrôler à la caméra thermique ou au thermomètre infrarouge"],["un desserrage dû aux vibrations","vérifier les fixations mécaniques"],["la fuite de piles dans un appareil stocké","retirer les piles avant un long stockage"],["une erreur de remontage","repérer les connecteurs et photographier avant le démontage"],["la condensation sur une carte froide","laisser l’appareil revenir à température ambiante avant la mise sous tension"],["les potentiomètres qui crépitent","nettoyer les potentiomètres au nettoyant contact"],["l’usure des contacts d’un relais","contrôler l’état des contacts du relais"],["un mauvais contact entre cartes enfichées","réinsérer et vérifier les connecteurs de cartes"],["un radiateur mal fixé","contrôler le serrage des radiateurs"]];
+  const U=[["le multimètre","mesurer une tension, un courant ou une résistance"],["l’oscilloscope","observer la forme d’un signal et mesurer sa fréquence"],["le fer à souder","réaliser ou reprendre des soudures"],["la pompe à dessouder","retirer la soudure fondue d’un composant"],["la tresse à dessouder","absorber la soudure par capillarité"],["le bracelet antistatique","protéger les composants contre les décharges électrostatiques"],["la pince coupante","couper les pattes et les fils"],["la pince à dénuder","retirer l’isolant d’un câble sans abîmer le cuivre"],["l’alcool isopropylique","nettoyer les cartes et les contacts"],["la pâte thermique","améliorer le transfert de chaleur vers le radiateur"],["la caméra thermique","repérer les points chauds"],["la brucelle","saisir et placer des composants CMS"],["la loupe binoculaire","inspecter les soudures fines"],["l’alimentation de laboratoire","alimenter un montage avec limitation de courant"],["le testeur de câbles","vérifier la continuité d’un câble multiconducteur"],["le générateur de signaux","fournir un signal de test à un circuit"],["le tournevis isolé","intervenir en sécurité près de pièces sous tension"]];
+  P.forEach((p,i)=>{const n=P.length;
+    o.push(QR("Pour prévenir « "+p[0]+" », quelle action préventive convient ?",K(p[1]),[K(P[(i+5)%n][1]),K(P[(i+11)%n][1]),K(P[(i+17)%n][1])]));
+    o.push(QR("Quel risque l’action « "+p[1]+" » permet-elle d’éviter ?",K(p[0]),[K(P[(i+7)%n][0]),K(P[(i+13)%n][0]),K(P[(i+19)%n][0])]));});
+  U.forEach((u,i)=>{const n=U.length;
+    o.push(QR("À quoi sert "+u[0]+" ?",K(u[1]),[K(U[(i+3)%n][1]),K(U[(i+7)%n][1]),K(U[(i+11)%n][1])]));
+    o.push(QR("Quel outil ou produit sert à "+u[1]+" ?",K(u[0]),[K(U[(i+4)%n][0]),K(U[(i+8)%n][0]),K(U[(i+12)%n][0])]));});
+  return o;
+}
+
+const CONFIG = {
+  titre: "Test pratique : maintenance préventive et technologie des résistances",
+  debut: "2026-12-21T08:00",   // date et heure de début : AAAA-MM-JJTHH:MM (heure locale)
+  dureeMinutes: 180,           // durée du test ; l’accès se ferme à début + durée
+  whatsapp: { "1H.EQ A": "243975298032", "1H.EQ B": "243998883923" },   // numéro WhatsApp du professeur de chaque classe, avec indicatif, sans le +
+  questions: [
+    // QR("question", "bonne réponse", ["mauvaise 1","mauvaise 2","mauvaise 3"]) : la bonne réponse est placée automatiquement à des positions variées ; 1 point par question
+    QR("La maintenance préventive est :","Un ensemble d’interventions planifiées à intervalles réguliers pour réduire le risque de panne",["Une intervention faite seulement après une panne","Le remplacement de tout l’équipement chaque semaine","Une réparation d’urgence"]),
+    QR("La maintenance corrective est :","Une intervention effectuée après l’apparition d’une panne",["Un entretien planifié à date fixe","Une surveillance par capteurs","Un simple nettoyage mensuel"]),
+    QR("La maintenance conditionnelle est déclenchée :","Selon l’état réel de l’équipement mesuré (température, courant, vibrations…)",["À date fixe, quel que soit l’état","Seulement après une panne","Jamais, elle n’existe pas"]),
+    QR("Avant toute intervention sur un équipement alimenté, le premier geste est de :","Couper l’alimentation et la consigner (verrouiller)",["Démonter la carte directement","Nettoyer à l’eau","Mesurer en touchant les bornes"]),
+    QR("Comment vérifier l’absence de tension avant de toucher un circuit ?","Avec un multimètre ou un détecteur de tension adapté",["En touchant avec le doigt","En regardant si un voyant est allumé","Ce n’est pas nécessaire si l’interrupteur est sur OFF"]),
+    QR("Un gros condensateur de filtrage peut rester chargé après la coupure. Que faire ?","Le décharger à travers une résistance adaptée avant d’intervenir",["Le toucher pour vérifier","Le court-circuiter avec un tournevis","L’ignorer"]),
+    QR("Pourquoi porter un bracelet antistatique ?","Pour éviter que des décharges électrostatiques détruisent les composants sensibles",["Pour mesurer le courant","Pour chauffer les mains","Pour isoler du sol"]),
+    QR("Pour dépoussiérer une carte électronique, on utilise :","Une brosse antistatique douce et de l’air sec",["Un chiffon mouillé","De l’eau du robinet","Un tournevis"]),
+    QR("Pour nettoyer des contacts de connecteur oxydés, on utilise :","De l’alcool isopropylique ou un nettoyant contact",["De l’huile de cuisine","De l’eau savonneuse","De la peinture"]),
+    QR("Vous constatez un condensateur électrolytique bombé ou qui a coulé. Que faites-vous ?","Je le remplace par un condensateur de mêmes caractéristiques",["Je le laisse en place","Je le nettoie et je le réutilise","Je l’ignore"]),
+    QR("Une soudure froide (sèche) se reconnaît à son aspect :","Terne, granuleux, fissuré ou en boule",["Brillant et lisse en forme de cône","Très brillant avec beaucoup de flux","Doré"]),
+    QR("Un fusible a fondu. Vous le remplacez par :","Un fusible de même calibre et de même type",["Un fusible de calibre supérieur","Un fil de cuivre","Rien"]),
+    QR("En remontant un transistor de puissance sur son radiateur, on applique :","Une fine couche de pâte thermique",["De la graisse ordinaire","De l’eau","Rien, jamais"]),
+    QR("Un filtre à air encrassé sur un équipement provoque surtout :","Une surchauffe par manque de ventilation",["Une baisse de la tension secteur","Un meilleur refroidissement","Aucun effet"]),
+    QR("Lors d’une inspection visuelle, quels signes révèlent une surchauffe ?","Composant noirci, isolant de câble fondu ou jauni, pistes brunies",["Une carte parfaitement propre","Un voyant vert allumé","Une étiquette décollée"]),
+    QR("Pourquoi vérifier le serrage des bornes et des connexions ?","Une connexion desserrée chauffe et provoque des faux contacts",["Pour économiser le cuivre","Pour changer la couleur des fils","Il n’y a aucune raison"]),
+    QR("Pour vérifier la continuité d’un câble hors tension, on place le multimètre en mode :","Continuité (buzzer) ou ohmmètre",["Voltmètre alternatif","Ampèremètre","Capacimètre"]),
+    QR("Au multimètre en mode diode, une diode en bon état :","Conduit dans un sens et bloque dans l’autre",["Conduit dans les deux sens","Ne conduit dans aucun sens","Indique toujours 0 V"]),
+    QR("Pour mesurer une résistance avec l’ohmmètre, il faut :","La déconnecter du circuit (ou isoler une patte) pour éviter les chemins en parallèle",["La mesurer sous tension","La chauffer d’abord","Utiliser le mode tension"]),
+    QR("Quel contrôle préventif fait-on sur la batterie d’un onduleur ?","Vérifier la tension, l’état des bornes (corrosion) et la date de remplacement",["La peindre","La décharger complètement chaque jour","La percer pour l’aérer"]),
+    QR("Le carnet de maintenance sert à :","Noter les interventions, les dates, les pièces changées et les observations",["Remplacer le manuel de l’équipement","Décorer l’atelier","Calculer les salaires"]),
+    QR("La périodicité des opérations préventives se fixe d’après :","Les recommandations du constructeur et les conditions d’utilisation",["L’humeur du technicien","Le hasard","Le seul prix de l’équipement"]),
+    QR("Le MTBF désigne :","Le temps moyen entre deux pannes",["Le temps moyen de réparation","La durée de garantie","Le nombre de composants"]),
+    QR("Le MTTR désigne :","Le temps moyen de réparation",["Le temps moyen entre deux pannes","Le coût total d’achat","Le taux de rotation du stock"]),
+    QR("L’étalonnage d’un appareil de mesure consiste à :","Comparer ses indications à un étalon et corriger l’écart",["Le peindre","Le nettoyer seulement","Le remplacer chaque mois"]),
+    QR("Quel équipement de protection utilise-t-on pour souder ?","Des lunettes de protection et une bonne ventilation ou aspiration des fumées",["Aucun équipement","Des gants mouillés","Un casque de moto"]),
+    QR("En cas de départ de feu d’origine électrique, on utilise :","Un extincteur CO2 ou à poudre, après coupure de l’alimentation si possible",["Un extincteur à eau","Un seau d’eau","Du sable mouillé"]),
+    QR("Un ventilateur bruyant dont les roulements sont usés doit :","Être remplacé (ou lubrifié si le constructeur le prévoit) avant la panne",["Être recouvert","Être arrosé d’eau","Être ignoré"]),
+    QR("Pour un équipement stocké en milieu humide, on prévoit :","Un stockage au sec et une protection contre l’humidité",["Davantage d’humidité","Aucune précaution","Un stockage à l’extérieur"]),
+    QR("Quel dispositif protège les équipements contre les surtensions ?","Un parafoudre ou parasurtenseur",["Un interrupteur simple","Un câble plus long","Un fusible de 100 A partout"]),
+    QR("Le contrôle de la prise de terre est une vérification :","De sécurité des personnes et des équipements",["Purement esthétique","Réservée au fabricant","Inutile"]),
+    QR("Quel instrument permet de repérer un point chaud sur une carte en fonctionnement ?","Une caméra thermique ou un thermomètre infrarouge",["Un niveau à bulle","Un rapporteur","Un pied à coulisse"]),
+    QR("Pour contrôler l’ondulation (ripple) d’une alimentation, on utilise :","Un oscilloscope",["Un ohmmètre","Un thermomètre","Un fer à souder"]),
+    QR("La tension de sortie d’une alimentation est hors tolérance. C’est :","Un signe de défaut à corriger (condensateurs, régulation…)",["Normal","Sans importance","Un problème de couleur"]),
+    QR("Quel est l’ordre logique d’une intervention préventive ?","Consigner, inspecter et nettoyer, contrôler, remonter, tester, noter dans le carnet",["Mesurer, démonter, nettoyer, consigner","Remonter, démonter, tester","Tester, ranger, partir"]),
+    QR("Après la remise sous tension d’un équipement entretenu, on doit :","Faire un essai de fonctionnement et noter les résultats",["Partir immédiatement","Le démonter à nouveau","Enlever les protections"]),
+    QR("Un stock de pièces de rechange permet de :","Réduire le temps d’arrêt lors d’un remplacement",["Augmenter les pannes","Interdire les réparations","Ne rien changer"]),
+    QR("Un câble dont l’isolant est craquelé ou dénudé doit être :","Remplacé",["Entouré de ruban adhésif puis oublié","Laissé tel quel","Peint"]),
+    QR("Pour débrancher un connecteur, on :","Tient le corps du connecteur et tire dessus, pas sur le câble",["Tire sur le fil","Coupe le fil","Le tourne dix fois"]),
+    QR("Pourquoi la poussière est-elle dangereuse sur une carte électronique ?","Elle retient l’humidité, crée des fuites ou courts-circuits et gêne le refroidissement",["Elle isole parfaitement la carte","Elle améliore le refroidissement","Elle protège les composants"]),
+    Q("Quelle est l’unité de la résistance électrique ?",null,["Le volt (V)","L’ampère (A)","L’ohm (Ω)","Le watt (W)"],2),
+    Q("La loi d’Ohm s’écrit :",null,["U = R · I","U = R / I","I = U · R","R = U · I"],0),
+    Q("Une résistance fixe est une résistance :",null,["Dont la valeur ne peut pas être modifiée","Dont la valeur varie avec la lumière","Dont la valeur se règle avec un curseur","Qui possède trois bornes"],0),
+    Q("Une résistance ajustable se règle :",null,["En permanence pendant l’utilisation, avec un bouton","Une seule fois lors de la mise au point, généralement avec un tournevis","Uniquement avec la température","Elle ne se règle jamais"],1),
+    Q("Une résistance variable (potentiomètre, rhéostat) est destinée à être réglée :",null,["Uniquement à la fabrication","Par l’utilisateur pendant le fonctionnement (volume, luminosité…)","Uniquement par le fabricant","Par la chaleur"],1),
+    Q("Un potentiomètre possède :",null,["Deux bornes","Trois bornes : deux extrémités et un curseur","Quatre bornes","Une seule borne"],1),
+    Q("Un potentiomètre est souvent utilisé comme :",null,["Source de tension","Diviseur de tension réglable","Condensateur","Redresseur"],1),
+    Q("Un rhéostat sert surtout à :",null,["Régler l’intensité du courant dans un circuit","Mesurer une tension","Stocker de l’énergie","Amplifier un signal"],0),
+    Q("Dans une résistance à couche de carbone, l’élément résistif est :",null,["Un fil de nichrome enroulé","Une couche de carbone déposée sur un support isolant","Un liquide","Un bloc de cuivre"],1),
+    Q("Par rapport à la couche de carbone, la résistance à couche métallique est :",null,["Moins précise et moins stable","Plus précise et plus stable","Toujours plus grosse","Sans tolérance"],1),
+    Q("La résistance bobinée est surtout utilisée pour :",null,["Les très faibles puissances","Les fortes puissances, car elle supporte un échauffement important","Les circuits intégrés","Les montages en surface"],1),
+    Q("Une résistance CMS est :",null,["Une résistance bobinée à fils","Un composant monté en surface, très petit, sans pattes","Une résistance variable","Un potentiomètre"],1),
+    Q("La puissance dissipée par une résistance se calcule par :",null,["P = R · I²","P = R / I","P = U / R²","P = I / R"],0),
+    Q("Quelle est l’unité de la puissance ?",null,["Le joule (J)","Le watt (W)","Le farad (F)","L’henry (H)"],1),
+    Q("Une résistance de 0,25 W signifie que :",null,["Sa valeur est 0,25 Ω","Elle peut dissiper au maximum 0,25 W sans dommage","Elle supporte 0,25 V","Sa tolérance est de 0,25 %"],1),
+    Q("La tolérance d’une résistance est :",null,["Sa puissance maximale","L’écart maximal admis entre sa valeur réelle et sa valeur nominale","Sa température de fonctionnement","Son nombre de bornes"],1),
+    Q("Une résistance de 1 kΩ à ± 5 % a une valeur réelle comprise entre :",null,["900 Ω et 1 100 Ω","950 Ω et 1 050 Ω","995 Ω et 1 005 Ω","500 Ω et 1 500 Ω"],1),
+    Q("La série E12 comporte, par décade :",null,["6 valeurs","12 valeurs (tolérance ± 10 %)","24 valeurs","96 valeurs"],1),
+    Q("La série E24 comporte, par décade :",null,["12 valeurs","24 valeurs (tolérance ± 5 %)","48 valeurs","6 valeurs"],1),
+    Q("Combien font 4,7 kΩ en ohms ?",null,["47 Ω","470 Ω","4 700 Ω","47 000 Ω"],2),
+    Q("Le symbole de la figure représente une résistance :",{t:"sym",k:"fixe"},["Fixe","Potentiomètre (variable à trois bornes)","Ajustable","Variable à deux bornes (rhéostat)"],0),
+    Q("Le symbole de la figure représente :",{t:"sym",k:"pot"},["Une résistance fixe","Un potentiomètre (variable à trois bornes)","Un rhéostat","Un condensateur"],1),
+    Q("Le symbole de la figure représente :",{t:"sym",k:"rheo"},["Une résistance fixe","Un potentiomètre","Un rhéostat (variable à deux bornes)","Une résistance ajustable à trois bornes"],2),
+    Q("Le symbole de la figure représente une résistance :",{t:"sym",k:"ajust"},["Fixe","Rhéostat","Bobinée","Ajustable (préréglée)"],3),
+    Q("Combien de bornes possède le composant de la figure ?",{t:"sym",k:"pot"},["1","2","3","4"],2),
+    qVal(["marron","noir","rouge","or"],1),
+    qVal(["rouge","rouge","marron","or"],2),
+    qVal(["jaune","violet","rouge","or"],3),
+    qVal(["orange","orange","orange","argent"],0),
+    qVal(["marron","noir","jaune","or"],1),
+    qVal(["vert","bleu","orange","or"],2),
+    qVal(["bleu","gris","noir","or"],3),
+    qVal(["marron","noir","or","or"],0),
+    qVal(["rouge","violet","vert","argent"],1),
+    qVal(["marron","noir","noir","rouge","marron"],2),
+    qVal(["rouge","rouge","noir","marron","rouge"],3),
+    qVal(["jaune","violet","noir","orange","marron"],0),
+    qTol(["marron","noir","rouge","or"]),
+    qTol(["orange","orange","orange","argent"]),
+    qTol(["marron","noir","noir","rouge","marron"]),
+    qSeq("Quelle suite d’anneaux correspond à 4,7 kΩ ± 5 % ?","Jaune, violet, rouge, or",["Jaune, violet, orange, or","Violet, jaune, rouge, or","Jaune, violet, marron, or"],1),
+    qSeq("Quelle suite d’anneaux correspond à 330 Ω ± 5 % ?","Orange, orange, marron, or",["Orange, orange, rouge, or","Orange, orange, noir, or","Marron, orange, orange, or"],2),
+    qSeq("Quelle suite d’anneaux correspond à 1 kΩ ± 5 % ?","Marron, noir, rouge, or",["Marron, noir, marron, or","Marron, noir, orange, or","Marron, rouge, rouge, or"],0),
+    Q("Le code CMS de la figure indique une résistance de :",{t:"cms",c:"472"},["470 Ω","4,7 kΩ","47 kΩ","472 Ω"],1),
+    Q("Le code CMS de la figure indique une résistance de :",{t:"cms",c:"103"},["103 Ω","1 kΩ","10 kΩ","100 kΩ"],2),
+    Q("Le code CMS de la figure indique une résistance de :",{t:"cms",c:"4R7"},["47 Ω","0,47 Ω","4,7 Ω","4,7 kΩ"],2),
+    Q("Le code CMS de la figure à quatre chiffres indique une résistance de :",{t:"cms",c:"1002"},["1 002 Ω","10 kΩ","100 kΩ","1 kΩ"],1),
+    Q("Le code CMS de la figure indique une résistance de :",{t:"cms",c:"R22"},["22 Ω","2,2 Ω","0,22 Ω","0,022 Ω"],2),
+    Q("Un marquage « 2K2 » sur une résistance indique :",null,["22 kΩ","2,2 kΩ","220 Ω","2,2 Ω"],1),
+    Q("Dans le code à trois chiffres des résistances CMS, le dernier chiffre indique :",null,["La tolérance","Le nombre de zéros à ajouter aux deux premiers chiffres","La puissance","La température"],1)
+  ]
+};
+CONFIG.questions = CONFIG.questions.concat(genRes(), genMaint());
+/* ===================== fin de la configuration ===================== */
+
+const $ = id => document.getElementById(id);
+const DEB = new Date(CONFIG.debut).getTime();
+const FIN = DEB + CONFIG.dureeMinutes * 60000;
+const TOTAL = CONFIG.questions.reduce((s, q) => s + q.points, 0);
+const KEY = "test_" + CONFIG.debut;
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const p2 = n => String(n).padStart(2, "0");
+function dur(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return (h ? h + " h " : "") + p2(m) + " min " + p2(s) + " s";
+}
+function clock(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return p2(Math.floor(t / 60)) + ":" + p2(t % 60);
+}
+const fmtDate = ms => new Date(ms).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" });
+
+$("titre").textContent = CONFIG.titre;
+$("wdate").textContent = fmtDate(DEB);
+$("info").textContent = CONFIG.questions.length + " questions, " + TOTAL + " points, " + CONFIG.dureeMinutes +
+  " minutes. Le test se ferme automatiquement le " + fmtDate(FIN) + ". Une seule tentative.";
+
+let built = false, current = "";
+function show(id) {
+  if (current === id) return;
+  current = id;
+  ["wait", "login", "quiz", "closed", "result"].forEach(s => $(s).hidden = s !== id);
+  $("bar").hidden = id !== "quiz";
+  $("cl").hidden = id === "quiz" || id === "result";
+}
+
+function QR(q,ok,bad){const k=((QR.n=(QR.n||0)+1)*3+1)%4;const a=bad.slice();a.splice(k,0,ok);return Q(q,null,a,k);}
+function build() {
+  if (built) return;
+  built = true;
+  S.rep = S.rep || {};
+  const box = $("qs");
+  CONFIG.questions.forEach((q, i) => {
+    const f = document.createElement("fieldset");
+    const l = document.createElement("legend");
+    l.textContent = (i + 1) + ". " + q.q + " (" + q.points + " pt" + (q.points > 1 ? "s" : "") + ")";
+    f.appendChild(l);if(q.fig){const d=document.createElement("div");d.className="fig";d.innerHTML=fig(q.fig);f.appendChild(d);}
+    q.choix.forEach((c, j) => {
+      const lab = document.createElement("label");
+      lab.className = "opt";
+      const r = document.createElement("input");
+      r.type = "radio"; r.name = "q" + i; r.value = j;
+      r.checked = S.rep[i] === j;
+      r.addEventListener("change", () => { S.rep[i] = j; save(); count(); });
+      const sp = document.createElement("span");
+      sp.textContent = c;
+      lab.append(r, sp);
+      f.appendChild(lab);
+    });
+    box.appendChild(f);
+  });
+  count();
+}
+function count() {
+  const n = Object.keys(S.rep || {}).length;
+  $("prog").textContent = "Répondu : " + n + "/" + CONFIG.questions.length;
+}
+
+function checksum(str) {
+  let h = 7;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 1000003;
+  return h.toString(36).toUpperCase();
+}
+
+function submit() {
+  if (S.done) return;
+  let note = 0;
+  CONFIG.questions.forEach((q, i) => { if (S.rep && S.rep[i] === q.bonne) note += q.points; });
+  S.done = true; S.note = note;
+  S.fait = Math.min(Date.now(), FIN);
+  save();
+  showResult();
+}
+function showResult() {
+  const d = new Date(S.fait || Date.now());
+  const base = [S.nom, S.classe, S.ecole || "-", S.note + "/" + TOTAL, d.toLocaleDateString("fr-FR") + " " + p2(d.getHours()) + ":" + p2(d.getMinutes())].join(" | ");
+  $("rwho").textContent = S.nom + " (" + S.classe + (S.ecole ? ", " + S.ecole : "") + ")";
+  $("rnote").textContent = S.note + " / " + TOTAL;
+  $("rpct").textContent = "Soit " + Math.round(S.note / TOTAL * 100) + " %.";
+  $("rcode").textContent = base + " | " + checksum(base);
+  const w=$("wa");
+  if(CONFIG.whatsapp[S.classe])w.href="https://wa.me/"+CONFIG.whatsapp[S.classe]+"?text="+encodeURIComponent("Résultat du test : "+$("rcode").textContent);
+  else w.hidden=true;
+  show("result");
+}
+
+$("go").addEventListener("click", () => {
+  const nom = $("nom").value.trim(), classe = $("classe").value.trim(), ecole = $("ecole").value.trim();
+  if (!nom || !classe || !ecole) { $("err").textContent = "Entrez votre nom, votre classe et votre école pour commencer."; return; }
+  S.nom = nom; S.classe = classe; S.ecole = ecole; S.started = true; S.rep = S.rep || {};
+  save(); build(); show("quiz");
+});
+$("fin").addEventListener("click", () => {
+  const manque = CONFIG.questions.length - Object.keys(S.rep || {}).length;
+  if (manque && !confirm(manque + " question(s) sans réponse. Terminer quand même ?")) return;
+  submit();
+});
+$("copy").addEventListener("click", async () => {
+  const t = $("rcode").textContent;
+  try { await navigator.clipboard.writeText(t); $("copy").textContent = "Code copié"; }
+  catch (e) {
+    const r = document.createRange(); r.selectNodeContents($("rcode"));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $("copy").textContent = "Code sélectionné : copiez-le";
+  }
+});
+
+$("cl").addEventListener("click", async () => {
+  const u = location.href.split("#")[0];
+  try { await navigator.clipboard.writeText(u); $("cl").textContent = "Lien copié"; }
+  catch (e) { prompt("Copiez ce lien :", u); }
+});
+function tick() {
+  const now = Date.now();
+  if (S.done) { if (current !== "result") showResult(); return; }
+  if (now < DEB) { show("wait"); $("wcount").textContent = dur(DEB - now); return; }
+  if (now >= FIN) {
+    if (S.started) submit(); else show("closed");
+    return;
+  }
+  if (!S.started) { show("login"); return; }
+  build(); show("quiz");
+  $("left").textContent = clock(FIN - now);
+  $("bar").classList.toggle("low", FIN - now < 120000);
+}
+tick();
+setInterval(tick, 500);
+</script>
+</body>
+</html>
